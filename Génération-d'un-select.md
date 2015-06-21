@@ -366,7 +366,7 @@ class Users extends Modeles
 }
 ```
 
-# Afficher la requête générer
+# Afficher la requête générée
 Pour afficher la requête à un moment donné, il suffit d'appeler la méthode `assemble()`.
 Lors de l'affichage, les valeurs pour les requête préparé ne sont pas résolu.
 
@@ -431,5 +431,5 @@ class Users extends Modeles
     }
 }
 ```
-<br><br>
+<br>
 Conseil : Créer une méthode dont le rôle sera de gérer les erreurs et de faire les fetchRow ou fetchAll sera plus simple pour d'éventuelles changement sur votre manière de retourner les erreurs.
