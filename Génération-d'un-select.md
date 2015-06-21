@@ -1,5 +1,7 @@
 Le module dispose d'un système permettant de générer des requêtes. Ainsi, un changement d'SGBD ne pose par exemple aucun souci.
 
+Il faut savoir que la requête n'est jamais exécutée avant l'appel aux méthode `fetchRow` ou `fetchAll`.
+
 # Select simple
 Voici la requête que nous souhaitons générer
 ```sql
@@ -316,7 +318,11 @@ Les deux autres méthode `joinLeft` et `joinRight` sont identique à `join` dans
 SELECT
     users.id,
     users.pwd,
-    (SELECT COUNT(articles.idArticle) FROM articles WHERE article.idAuteur=users.id) AS nbArticles
+    (
+        SELECT COUNT(articles.idArticle)
+        FROM articles
+        WHERE article.idAuteur=users.id
+    ) AS nbArticles
 FROM users
 WHERE login="$login"
 ```
@@ -353,3 +359,71 @@ class Users extends Modeles
     }
 }
 ```
+
+# Afficher la requête générer
+Pour afficher la requête à un moment donné, il suffit d'appeler la méthode `assemble()`.
+Lors de l'affichage, les valeurs pour les requête préparé ne sont pas résolu.
+
+```php
+class Users extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login', array(':login' => $login));
+        
+        echo $requete->assemble; //Affichera "SELECT users.id, users.pwd FROM users WHERE login=:login"
+        
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+# Gestion des erreurs
+Si une erreur survient durant l'exécution de la requête, une `Exception` est levé. Un try...catch permet donc de gérer ces cas là et de la différencier avec le cas où il n'y a aucun résultat.
+
+```php
+class Users extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login', array(':login' => $login));
+        
+        try
+        {
+            $resultat = $requete->fetchAll();
+        }
+        catch(Exception $e)
+        {
+            echo '<pre>'.$e.'</pre><br/><br/>';
+            return false;
+        }
+        
+        if($res)
+        {
+            return $res;
+        }
+        elseif(!$res && $req->nb_result() === 0)
+        {
+            return array();
+        }
+        else
+        {
+            throw new Exception('Erreur durant la récupération des données.');
+            return false;
+        }
+    }
+}
+```
+
+Conseil : Créer une méthode dont le rôle sera de gérer les erreurs et de faire les fetchRow ou fetchAll sera plus simple pour d'éventuelles changement sur votre manière de retourner les erreurs.
