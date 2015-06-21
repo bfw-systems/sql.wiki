@@ -1,0 +1,239 @@
+Le module dispose d'un système permettant de générer des requêtes. Ainsi, un changement d'SGBD ne pose par exemple aucun souci.
+
+# Select simple
+Voici la requête que nous souhaitons générer
+```sql
+SELECT * FROM users WHERE login="$login"
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete  = $this->select()
+                         ->from($this->_name)
+                         ->where('login="'.$login.'");
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+Cependant ce code possède une faille de sécurité. Si aucune vérification n'est faite en amont sur la valeur de `$login`, alors on s'expose à une possible injection sql.<br>
+Il est possible d'éviter ça en passant via les requêtes préparé.
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name)
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+Si la requête ne retourne aucun résultat, alors `$resultat` vaudra `false`.
+
+# Sélection des champs à retourner
+Le second paramètre de la méthode `from` permet de sélectionner les champs à retourner.<br>
+S'il n'est pas présent, par défaut la valeur sera `*`. Il faut mettre une chaîne vide pour ne pas en sélectionner.<br>
+La liste des champs à retourner est à mettre dans un tableau (array). Si vous souhaitez retourner qu'un seul champ, il n'est pas obligatoire d'utiliser le format array.
+
+```sql
+SELECT id FROM users WHERE login="$login"
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, 'id')
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+Pour plusieurs champs :
+```sql
+SELECT id, pwd FROM users WHERE login="$login"
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+# Utilisation des alias de nom
+## Renommage de champs
+Il est possible de renommer les champs retourné tel qu'on le ferait avec AS.
+```sql
+SELECT pwd AS password, mail FROM users WHERE login="$login"
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('password' => 'pwd', 'mail'))
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+## Renommage d'une table
+```sql
+SELECT pwd AS password, mail FROM users AS utilisateurs WHERE login="$login"
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from(
+                             array('utilisateur' => $this->_name),
+                             array('password' => 'pwd', 'mail')
+                         )
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+## Clause WHERE
+Tel qu'expliquer si dessus, il suffit d'appeler la méthode `where`, de préférence avec les requêtes préparé.
+Il est possible de réunir plusieurs clauses where en une seul, ou de l'appeler plusieurs fois.
+
+```sql
+SELECT id, pwd FROM users WHERE login="$login" AND actif=1
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login', array(':login' => $login))
+                         ->where('actif=1');
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login AND actif=1', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+Les deux fonctionnes, mais le premier exemple est beaucoup plus lisible et la différence en terme de performance est négligeable.
+
+# Les clauses LIMIT et ORDER BY
+Elles fonctionnent exactement pareil que la clause WHERE
+
+```sql
+SELECT id, pwd FROM users WHERE login="$login" AND actif=1 ORDER BY id ASC LIMIT 1
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login', array(':login' => $login))
+                         ->where('actif=1')
+                         ->order('id ASC')
+                         ->limit(1);
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+Une précision sur la clause limit, pour faire un `LIMIT 0, 20` il est possible de directement mettre `0, 20` dans le premier paramètre, sinon il faut passer par un array, exemple:
+```sql
+SELECT id, pwd FROM users WHERE login="$login" AND actif=1 ORDER BY id ASC LIMIT 0, 20
+```
+```php
+class MaTable extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->where('login=:login', array(':login' => $login))
+                         ->where('actif=1')
+                         ->order('id ASC')
+                         ->limit(array(0, 20));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
