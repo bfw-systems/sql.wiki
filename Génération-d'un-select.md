@@ -144,7 +144,7 @@ class Users extends Modeles
 ```
 
 ## Clause WHERE
-Tel qu'expliquer si dessus, il suffit d'appeler la méthode `where`, de préférence avec les requêtes préparé.
+Tel qu'expliquer si dessus, il suffit d'appeler la méthode `where`, de préférence avec les requêtes préparé.<br>
 Il est possible de réunir plusieurs clauses where en une seul, ou de l'appeler plusieurs fois.
 
 ```sql
@@ -190,8 +190,14 @@ class Users extends Modeles
 
 Les deux fonctionnes, mais le premier exemple est beaucoup plus lisible et la différence en terme de performance est négligeable.
 
-# Les clauses LIMIT et ORDER BY
+# Les clauses LIMIT, ORDER BY et GROUP BY
 Elles fonctionnent exactement pareil que la clause WHERE
+
+sql `LIMIT` -> methode `limit()`<br>
+sql `ORDER BY` -> methode `order()`<br>
+sql `GROUP BY` -> methode `group()`
+
+(voir l'exemple de order by pour l'utilisation de group by, c'est identique).
 
 ```sql
 SELECT users.id, users.pwd
@@ -425,5 +431,5 @@ class Users extends Modeles
     }
 }
 ```
-
+<br><br>
 Conseil : Créer une méthode dont le rôle sera de gérer les erreurs et de faire les fetchRow ou fetchAll sera plus simple pour d'éventuelles changement sur votre manière de retourner les erreurs.
