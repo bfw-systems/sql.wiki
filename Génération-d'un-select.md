@@ -3,10 +3,10 @@ Le module dispose d'un système permettant de générer des requêtes. Ainsi, un
 # Select simple
 Voici la requête que nous souhaitons générer
 ```sql
-SELECT * FROM users WHERE login="$login"
+SELECT users.* FROM users WHERE login="$login"
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -25,7 +25,7 @@ class MaTable extends Modeles
 Cependant ce code possède une faille de sécurité. Si aucune vérification n'est faite en amont sur la valeur de `$login`, alors on s'expose à une possible injection sql.<br>
 Il est possible d'éviter ça en passant via les requêtes préparé.
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -50,10 +50,10 @@ S'il n'est pas présent, par défaut la valeur sera `*`. Il faut mettre une cha�
 La liste des champs à retourner est à mettre dans un tableau (array). Si vous souhaitez retourner qu'un seul champ, il n'est pas obligatoire d'utiliser le format array.
 
 ```sql
-SELECT id FROM users WHERE login="$login"
+SELECT users.id FROM users WHERE login="$login"
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -72,10 +72,10 @@ class MaTable extends Modeles
 
 Pour plusieurs champs :
 ```sql
-SELECT id, pwd FROM users WHERE login="$login"
+SELECT users.id, users.pwd FROM users WHERE login="$login"
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -96,10 +96,10 @@ class MaTable extends Modeles
 ## Renommage de champs
 Il est possible de renommer les champs retourné tel qu'on le ferait avec AS.
 ```sql
-SELECT pwd AS password, mail FROM users WHERE login="$login"
+SELECT users.pwd AS password, mail FROM users WHERE login="$login"
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -118,10 +118,10 @@ class MaTable extends Modeles
 
 ## Renommage d'une table
 ```sql
-SELECT pwd AS password, mail FROM users AS utilisateurs WHERE login="$login"
+SELECT users.pwd AS password, users.mail FROM users AS utilisateurs WHERE login="$login"
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -146,10 +146,12 @@ Tel qu'expliquer si dessus, il suffit d'appeler la méthode `where`, de préfér
 Il est possible de réunir plusieurs clauses where en une seul, ou de l'appeler plusieurs fois.
 
 ```sql
-SELECT id, pwd FROM users WHERE login="$login" AND actif=1
+SELECT users.id, users.pwd
+FROM users
+WHERE login="$login" AND actif=1
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -167,7 +169,7 @@ class MaTable extends Modeles
 }
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -190,10 +192,13 @@ Les deux fonctionnes, mais le premier exemple est beaucoup plus lisible et la di
 Elles fonctionnent exactement pareil que la clause WHERE
 
 ```sql
-SELECT id, pwd FROM users WHERE login="$login" AND actif=1 ORDER BY id ASC LIMIT 1
+SELECT users.id, users.pwd
+FROM users
+WHERE login="$login" AND actif=1
+ORDER BY id ASC LIMIT 1
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -215,10 +220,14 @@ class MaTable extends Modeles
 
 Une précision sur la clause limit, pour faire un `LIMIT 0, 20` il est possible de directement mettre `0, 20` dans le premier paramètre, sinon il faut passer par un array, exemple:
 ```sql
-SELECT id, pwd FROM users WHERE login="$login" AND actif=1 ORDER BY id ASC LIMIT 0, 20
+SELECT users.id, users.pwd
+FROM users
+WHERE login="$login" AND actif=1
+ORDER BY id ASC
+LIMIT 0, 20
 ```
 ```php
-class MaTable extends Modeles
+class Users extends Modeles
 {
     protected $_name = 'users';
 
@@ -230,6 +239,113 @@ class MaTable extends Modeles
                          ->where('actif=1')
                          ->order('id ASC')
                          ->limit(array(0, 20));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+# Les jointures
+Pour les jointures, il y a l’arsenal `join`, `joinLeft` et `joinRight`.
+
+Le premier paramètre est le nom de la table jointe et le second le contenu du `ON` permettant de faire le lien.<br>
+L'utilisation du premier paramètre est identique à la méthode `from()` pour l'alias sur le nom de la table.
+```sql
+SELECT users.id, users.pwd, sessions.*
+FROM users
+INNER JOIN sessions ON sessions.idUser=users.id
+WHERE login="$login"
+```
+```php
+class Users extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->join('sessions', 'sessions.idUser=users.id')
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+Pour sélectionner les champs à retourner de la table jointe, il s'agit du troisième paramètre à la fonction join.<br>
+Pour les alias sur les champs, c'est identique à la méthode `from()`
+```sql
+SELECT users.id, users.pwd, sessions.idSession
+FROM users
+INNER JOIN sessions ON sessions.idUser=users.id
+WHERE login="$login"
+```
+```php
+class Users extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->join('sessions', 'sessions.idUser=users.id', 'idSession')
+                         ->where('login=:login', array(':login' => $login));
+        $resultat = $requete->fetchAll();
+
+        if($resultat) {return $resultat;}
+        return array();
+    }
+}
+```
+
+Pour uniquement faire un `JOIN` et non un `INNER JOIN`, il s'agit aussi de la méthode `join()`. Ce sont la même chose.
+
+Les deux autres méthode `joinLeft` et `joinRight` sont identique à `join` dans leurs utilisation.<br>
+`joinLeft` permet de faire un `LEFT JOIN` dans la requête sql.<br>
+`joinRight` permet de faire un `Right JOIN` dans la requête sql.
+
+# Sous-requête
+
+```sql
+SELECT
+    users.id,
+    users.pwd,
+    (SELECT COUNT(articles.idArticle) FROM articles WHERE article.idAuteur=users.id) AS nbArticles
+FROM users
+WHERE login="$login"
+```
+```php
+class Articles extends Modeles
+{
+    protected $_name = 'articles';
+
+    public function SubQueryNbArticlesForUser()
+    {
+        return $this->select()
+                    ->from($this->_name, 'COUNT(articles.idArticle)')
+                    ->where('article.idAuteur=users.id');
+    }
+}
+
+class Users extends Modeles
+{
+    protected $_name = 'users';
+
+    public function getForLogin($login)
+    {
+        $Articles = new Articles;
+        $subQuery = $Articles->SubQueryNbArticlesForUser();
+
+        $requete = $this->select()
+                         ->from($this->_name, array('id', 'pwd'))
+                         ->subQuery($subQuery, 'nbArticles')
+                         ->where('login=:login', array(':login' => $login));
         $resultat = $requete->fetchAll();
 
         if($resultat) {return $resultat;}
