@@ -16,7 +16,7 @@ class Users extends Modeles
     {
         $requete  = $this->select()
                          ->from($this->_name)
-                         ->where('login="'.$login.'");
+                         ->where('login="'.$login.'"');
         $resultat = $requete->fetchAll();
 
         if($resultat) {return $resultat;}
